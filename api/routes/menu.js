@@ -6,14 +6,18 @@ const router = express.Router();
 const db = require("../../Connection");
 const supabase = require("../../supabase");
 
+const adminAuth = require("../middleware/adminAuth")
+
 const upload = multer({
     storage: multer.memoryStorage()
 });
 
 router.get('/', async (req,res) => {
-    const sql = await db.any(`SELECT public.menu.*,
-  coalesce(
+    try{
 
+    
+    const sql = await db.any(`SELECT public.menu.*, 
+    coalesce(
     json_agg(
 
         json_build_object(
@@ -26,16 +30,24 @@ router.get('/', async (req,res) => {
 
     ) AS option
 
-FROM public.menu
+    FROM public.menu
 
-LEFT JOIN public.menu_option
-ON public.menu.menu_id = public.menu_option.menu_id
+    LEFT JOIN public.menu_option
+    ON public.menu.menu_id = public.menu_option.menu_id
 
-GROUP BY public.menu.menu_id
+    GROUP BY public.menu.menu_id
 
-ORDER BY public.menu.menu_id`)
+    ORDER BY public.menu.menu_id`)
 
     res.json(sql)
+
+    }catch(error){
+        console.error(error);
+        res.status(500).json({
+            success: false,
+            message: "Upload failed"
+        });
+    }
 })
 
 router.get('/option', async (req,res) =>{
@@ -45,6 +57,7 @@ router.get('/option', async (req,res) =>{
 
 router.put(
     "/image",
+    adminAuth,
     upload.single("image"),
     async (req, res) => {
 
