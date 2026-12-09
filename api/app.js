@@ -10,10 +10,10 @@ const orderapi = require('./routes/order')
 
 app.get('/', (req, res) => {
   res.status(200).json({
-    data: "ini data",
-    message: "ini pesan"
-  })
-})
+    success:true,
+    message: "API is Ready"
+  });
+});
 
 app.use('/menu', menuapi)
 app.use('/order', orderapi)

@@ -2,18 +2,18 @@ const express = require('express')
 const router = express.Router()
 const db = require('../../Connection')
 const adminAuth = require('../middleware/adminAuth')
+const asyncHandler = require('../middleware/asyncHandler')
 
-router.get('/getorders', adminAuth, async (req,res) => {
+router.get('/getorders', adminAuth, asyncHandler( async (req,res) => {
     const sql = await db.any('SELECT * FROM public.orders')
     res.json(sql)
-})
-router.get('/getorderitems', adminAuth, async (req,res) => {
+}))
+router.get('/getorderitems', adminAuth, asyncHandler( async (req,res) => {
     const sql = await db.any('SELECT * FROM public.order_items')
     res.json(sql)
-})
+}))
 
-router.post('/history', async(req,res)=>{
-  try{
+router.post('/history', asyncHandler(async(req,res)=>{
   const {OrderIds} = req.body
   const sql = await db.any(`SELECT
     public.order_items.order_id,
@@ -54,12 +54,9 @@ GROUP BY public.order_items.order_id,
 ORDER BY public.order_items.order_id asc
 `, [OrderIds])
   res.json(sql)
-  }catch(err){
-    console.log(err)
-  }
-})
-router.post('/orderpost', async (req,res)=>{
-  try {
+}));
+
+router.post('/orderpost', asyncHandler( async (req,res)=>{
     const {data,nama} = req.body
     let total = 0
     const order_item = []
@@ -94,11 +91,6 @@ router.post('/orderpost', async (req,res)=>{
       message: "Order Created",
       orderId: orderId
     })
-
-} catch (err) {
-    console.error(err);
-    res.status(500).json(err);
-  }
-})
+}))
 
 module.exports = router;

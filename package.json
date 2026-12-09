@@ -12,6 +12,6 @@
   },
   "scripts": {
     "start" : "node server.js",
-    "server": "node api/app.js"
+    "dev": "nodemon server.js"
   }
 }
