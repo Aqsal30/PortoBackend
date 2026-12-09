@@ -17,10 +17,29 @@ app.get('/', (req, res) => {
 
 app.use('/menu', menuapi)
 app.use('/order', orderapi)
+
 app.use((err, req, res, next) => {
-    console.error(err);
-    res.status(500).json({
-        message: "Internal Server Error"
+  if(res.headerSent) {
+    return next(err);
+  }
+  console.error(err);
+
+  if(err.code === 'Limit_File_Size'){
+    return res.status(413).json({
+      success: false,
+      message: 'uploaded file is too large'
     });
+  }
+
+  const statusCode = Number.isInteger(err.statusCode)? err.statusCode :
+                     Number.isInteger(err.status) ? err.status :
+                     500;
+  
+  res.status(statusCode).json({
+    success: false,
+    message: statusCode >= 500 ? 'internal server error'
+                               : err.message
+  });
+  
 });
 module.exports = app;
