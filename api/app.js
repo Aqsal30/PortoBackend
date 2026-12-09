@@ -5,7 +5,6 @@ const app = express()
 app.use(express.json());
 app.use(cors())
 
-const baseapi = require('./routes/baseapi')
 const menuapi = require('./routes/menu')
 const orderapi = require('./routes/order')
 
@@ -16,7 +15,6 @@ app.get('/', (req, res) => {
   })
 })
 
-app.use('/base', baseapi)
 app.use('/menu', menuapi)
 app.use('/order', orderapi)
 app.use((err, req, res, next) => {
