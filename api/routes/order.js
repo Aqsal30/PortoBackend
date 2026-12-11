@@ -84,7 +84,7 @@ router.post('/orderpost', asyncHandler( async (req,res)=>{
     }
 
     const orderId = await db.tx(async t => {
-      const order = await t.one(`insert into public.orders 
+      const order = await t.oneOrNone(`insert into public.orders 
         (customer_name, total, client_request_id) 
         values ($1,$2,$3)
         on conflict (client_request_id) do nothing
@@ -92,12 +92,18 @@ router.post('/orderpost', asyncHandler( async (req,res)=>{
         [nama,total,requestId])
 
       if(!order){
-        const existingOrder = await t.one(`
+        const existingOrder = await t.oneOrNone(`
           select order_id
           from public.orders
           where client_request_id = $1`, 
           [requestId])
-        return existingOrder.order_id
+
+        if(existingOrder){
+          return res.status(200).json({
+            message: "Order already exists",
+            orderId: existingOrder.order_id
+          })
+        }
       }
       for (const items of order_item) {
         await t.none(`insert into public.order_items 
