@@ -60,14 +60,16 @@ router.post('/orderpost', asyncHandler( async (req,res)=>{
     const {data,nama, requestId} = req.body
     let total = 0
     const order_item = []
+    const uuidRegex =  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-    if (!data || data.length == 0) {
+    if (!Array.isArray(data) || data.length === 0) {
     return res.status(400).send("cart kosong")
     } 
-    if(!requestId){
+
+    if (!uuidRegex.test(requestId || "")) {
       return res.status(400).json({
-        message: "requestId is required"
-      })
+        message: "Invalid requestId"
+      });
     }
 
     for (const item of data){
@@ -83,36 +85,53 @@ router.post('/orderpost', asyncHandler( async (req,res)=>{
       }) 
     }
 
-    const orderId = await db.tx(async t => {
-      const order = await t.oneOrNone(`insert into public.orders 
-        (customer_name, total, client_request_id) 
-        values ($1,$2,$3)
-        on conflict (client_request_id) do nothing
-        returning order_id`, 
-        [nama,total,requestId])
-
-      if(!order){
-        const existingOrder = await t.oneOrNone(`
-          select order_id
-          from public.orders
-          where client_request_id = $1`, 
-          [requestId])
-
-        if(existingOrder){
-          return res.status(200).json({
-            message: "Order already exists",
-            orderId: existingOrder.order_id
-          })
-        }
+    const result = await db.tx(async t => {
+      const order = await t.oneOrNone(`
+        INSERT INTO public.orders
+        (customer_name, total, client_request_id)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (client_request_id) DO NOTHING
+        RETURNING order_id
+      `, [nama, total, requestId]);
+      
+      if (!order) {
+        const existingOrder = await t.one(`
+          SELECT order_id
+          FROM public.orders
+          WHERE client_request_id = $1
+        `, [requestId]);
+        
+        return {
+          orderId: existingOrder.order_id,
+          created: false
+        };
       }
+    
       for (const items of order_item) {
-        await t.none(`insert into public.order_items 
-          (menu_id, order_id, quantity, subtotal, option_menu, note) 
-          values ($1, $2, $3, $4, $5, $6)`, 
-          [items.menu_id, order.order_id, items.qty, items.subtotal, items.option, items.note])
+        await t.none(`
+          INSERT INTO public.order_items
+          (menu_id, order_id, quantity, subtotal, option_menu, note)
+          VALUES ($1, $2, $3, $4, $5, $6)
+        `, [
+          items.menu_id,
+          order.order_id,
+          items.qty,
+          items.subtotal,
+          items.option,
+          items.note
+        ]);
       }
-      return order.order_id
-    })
+    
+      return {
+        orderId: order.order_id,
+        created: true
+      };
+    });
+
+    res.status(result.created ? 201 : 200).json({
+      message: result.created ? "Order Created" : "Order already exists",
+      orderId: result.orderId
+    });
 
     console.log("uploaded")
     res.status(201).json({
