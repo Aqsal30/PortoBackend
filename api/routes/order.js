@@ -132,12 +132,6 @@ router.post('/orderpost', asyncHandler( async (req,res)=>{
       message: result.created ? "Order Created" : "Order already exists",
       orderId: result.orderId
     });
-
-    console.log("uploaded")
-    res.status(201).json({
-      message: "Order Created",
-      orderId: orderId
-    })
 }))
 
 module.exports = router;
