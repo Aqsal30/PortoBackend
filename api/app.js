@@ -19,12 +19,12 @@ app.use('/menu', menuapi)
 app.use('/order', orderapi)
 
 app.use((err, req, res, next) => {
-  if(res.headerSent) {
+  if(res.headersSent) {
     return next(err);
   }
   console.error(err);
 
-  if(err.code === 'Limit_File_Size'){
+  if(err.code === 'LIMIT_FILE_SIZE'){
     return res.status(413).json({
       success: false,
       message: 'uploaded file is too large'

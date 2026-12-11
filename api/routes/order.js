@@ -57,13 +57,19 @@ ORDER BY public.order_items.order_id asc
 }));
 
 router.post('/orderpost', asyncHandler( async (req,res)=>{
-    const {data,nama} = req.body
+    const {data,nama, requestId} = req.body
     let total = 0
     const order_item = []
 
     if (!data || data.length == 0) {
     return res.status(400).send("cart kosong")
     } 
+    if(!requestId){
+      return res.status(400).json({
+        message: "requestId is required"
+      })
+    }
+
     for (const item of data){
       const hargadb = await db.one(`select harga from public.menu where menu_id = $1`, [item.menu_id])
       const sub = hargadb.harga * item.quantity
@@ -78,10 +84,26 @@ router.post('/orderpost', asyncHandler( async (req,res)=>{
     }
 
     const orderId = await db.tx(async t => {
-      const order = await t.one(`insert into public.orders (customer_name, total) values ($1,$2) returning order_id`, [nama,total])
+      const order = await t.one(`insert into public.orders 
+        (customer_name, total, client_request_id) 
+        values ($1,$2,$3)
+        on conflict (client_request_id) do nothing
+        returning order_id`, 
+        [nama,total,requestId])
 
+      if(!order){
+        const existingOrder = await t.one(`
+          select order_id
+          from public.orders
+          where client_request_id = $1`, 
+          [requestId])
+        return existingOrder.order_id
+      }
       for (const items of order_item) {
-        await t.none(`insert into public.order_items (menu_id, order_id, quantity, subtotal, option_menu, note) values ($1, $2, $3, $4, $5, $6)`, [items.menu_id, order.order_id, items.qty, items.subtotal, items.option, items.note])
+        await t.none(`insert into public.order_items 
+          (menu_id, order_id, quantity, subtotal, option_menu, note) 
+          values ($1, $2, $3, $4, $5, $6)`, 
+          [items.menu_id, order.order_id, items.qty, items.subtotal, items.option, items.note])
       }
       return order.order_id
     })
